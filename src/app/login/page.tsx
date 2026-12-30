@@ -241,8 +241,16 @@ export default function LoginPage() {
           router.push(destination);
         }, 700);
       }
-    } catch {
-      setError("Authentication error. Please try again.");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "";
+      if (message.includes("Missing Supabase environment variables")) {
+        setError("Supabase is not configured. Please add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY and redeploy.");
+      } else if (message.toLowerCase().includes("failed to fetch") || message.toLowerCase().includes("network")) {
+        setError("Cannot reach the authentication server. Your Supabase project may be paused or offline.");
+      } else {
+        setError(message || "Authentication error. Please try again.");
+      }
+      console.error("[Auth] Error:", message || err);
     } finally {
       setIsLoading(false);
     }
