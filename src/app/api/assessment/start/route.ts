@@ -241,12 +241,11 @@ async function getCachedAssessment(
     const admin = createAdminClient();
     if (!admin) return null;
 
+    const cacheKey = `${skillSlug}:${selfLevel}:${goal}`;
     const { data, error } = await admin
       .from("assessment_cache")
       .select("competencies, questions, expires_at")
-      .eq("skill_slug", skillSlug)
-      .eq("self_level", selfLevel)
-      .eq("goal", goal)
+      .eq("cache_key", cacheKey)
       .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false })
       .limit(1)
@@ -275,16 +274,16 @@ async function cacheAssessment(
     const admin = createAdminClient();
     if (!admin) return;
 
+    const cacheKey = `${skillSlug}:${selfLevel}:${goal}`;
     await admin.from("assessment_cache").upsert(
       {
-        skill_slug: skillSlug,
-        self_level: selfLevel,
-        goal,
+        cache_key: cacheKey,
+        provider: "gemini",
         competencies,
         questions,
         expires_at: new Date(Date.now() + CACHE_TTL_MS).toISOString(),
       },
-      { onConflict: "skill_slug,self_level,goal" }
+      { onConflict: "cache_key" }
     );
   } catch (err) {
     console.warn("[assessment/start] Cache write skipped:", err instanceof Error ? err.message : "unknown");
@@ -338,6 +337,8 @@ async function getQuestionBankFallback(
         competency_id:
           typeof row.competency_id === "string" && row.competency_id.length > 0
             ? row.competency_id
+            : typeof row.competency === "string" && row.competency.length > 0
+            ? row.competency
             : competencies[idx % competencies.length].id,
         question_type: "mcq",
         difficulty,

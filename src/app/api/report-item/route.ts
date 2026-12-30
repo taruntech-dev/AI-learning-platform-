@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 5. Only admins can immediately invalidate shared cached learning guides
+    // 5. Admin-only cache invalidation: remove flagged cached guide entry
     if (itemType === "guide" && admin) {
       const { data: profile } = await admin
         .from("profiles")
@@ -89,8 +89,8 @@ export async function POST(request: NextRequest) {
 
       if (profile?.is_admin === true) {
         await admin
-          .from("learning_guides")
-          .update({ is_flagged: true })
+          .from("learning_guide_cache")
+          .delete()
           .eq("id", itemId);
       }
     }

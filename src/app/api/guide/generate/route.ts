@@ -179,16 +179,20 @@ async function getCachedGuide(skillSlug: string, competencySlug: string, level: 
     if (!admin) return null;
 
     const { data } = await admin
-      .from("learning_guides")
-      .select("guide_json")
+      .from("learning_guide_cache")
+      .select("content")
       .eq("skill_slug", skillSlug)
       .eq("competency_slug", competencySlug)
       .eq("level", level)
-      .eq("is_flagged", false)
       .gt("expires_at", new Date().toISOString())
-      .single();
+      .maybeSingle();
 
-    return data?.guide_json ?? null;
+    if (!data?.content) return null;
+    try {
+      return typeof data.content === "string" ? JSON.parse(data.content) : data.content;
+    } catch {
+      return null;
+    }
   } catch {
     return null;
   }
@@ -206,14 +210,13 @@ async function cacheGuide(
     const admin = createAdminClient();
     if (!admin) return;
 
-    await admin.from("learning_guides").upsert(
+    await admin.from("learning_guide_cache").upsert(
       {
         skill_slug: skillSlug,
         competency_slug: competencySlug,
         level,
-        guide_json: guide,
-        ai_model: aiModel,
-        is_flagged: false,
+        content: JSON.stringify(guide),
+        generated_by: aiModel,
         expires_at: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
       },
       { onConflict: "skill_slug,competency_slug,level" }
